@@ -9,6 +9,7 @@ type backend interface {
 	fmt.Stringer
 	Write(key, io.ReadCloser) error
 	Read(key) ([]byte, error)
+	Size(key) (int64, error)
 	Exists(key) bool
 	Delete(key) error
 	ActiveAntiEntropy(*cluster, site, int)

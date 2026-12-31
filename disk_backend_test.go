@@ -78,6 +78,37 @@ func TestDiskBackendExists(t *testing.T) {
 	}
 }
 
+func TestDiskBackendSize(t *testing.T) {
+	tmpdir, err := os.MkdirTemp("", "disk_backend_test")
+	if err != nil {
+		t.Fatalf("Failed to create temporary directory: %v", err)
+	}
+	defer os.RemoveAll(tmpdir)
+
+	backend := newDiskBackend(tmpdir + "/")
+	key, err := keyFromString("sha1:a94a8fe5ccb19ba61c4c0873d391e987982fbbd3")
+	if err != nil {
+		t.Fatalf("keyFromString failed: %v", err)
+	}
+
+	if _, err := backend.Size(*key); err == nil {
+		t.Errorf("Size should return an error for a missing key")
+	}
+
+	data := []byte("test data")
+	if err := backend.Write(*key, io.NopCloser(bytes.NewReader(data))); err != nil {
+		t.Fatalf("Write failed: %v", err)
+	}
+
+	size, err := backend.Size(*key)
+	if err != nil {
+		t.Fatalf("Size failed: %v", err)
+	}
+	if size != int64(len(data)) {
+		t.Errorf("Size returned %d, want %d", size, len(data))
+	}
+}
+
 func TestDiskBackendDelete(t *testing.T) {
 	// Create a temporary directory for testing
 	tmpdir, err := os.MkdirTemp("", "disk_backend_test")

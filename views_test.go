@@ -418,3 +418,43 @@ func Test_faviconHandler(t *testing.T) {
 		t.Errorf("got status %d, want %d", rr.Code, http.StatusOK)
 	}
 }
+
+func Test_localHandler_HEAD_ContentLength(t *testing.T) {
+	data := []byte("content")
+	key := "sha1:da39a3ee5e6b4b0d3255bfef95601890afd80709"
+	mb := &MockBackendFull{
+		data: map[string][]byte{
+			key: data,
+		},
+	}
+	n := newNode("testuuid", "http://localhost:1000", true)
+	c := newCluster(n, "test_secret", 60)
+	s := &site{
+		Cluster: c,
+		Node:    n,
+		Backend: mb,
+	}
+
+	req := httptest.NewRequest("HEAD", "/local/"+key+"/", nil)
+	req.Header.Set("X-Cask-Cluster-Secret", "test_secret")
+	req.SetPathValue("key", key)
+
+	rr := httptest.NewRecorder()
+	localHandler(rr, req, s)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("got status %d, want %d", rr.Code, http.StatusOK)
+	}
+	if got := rr.Header().Get("Content-Length"); got != "7" {
+		t.Errorf("got Content-Length %q, want %q", got, "7")
+	}
+	if got := rr.Header().Get("ETag"); got != "\""+key+"\"" {
+		t.Errorf("got ETag %q, want %q", got, "\""+key+"\"")
+	}
+	if got := rr.Header().Get("Content-Type"); got != "application/octet" {
+		t.Errorf("got Content-Type %q, want %q", got, "application/octet")
+	}
+	if rr.Body.Len() != 0 {
+		t.Errorf("expected empty body for HEAD, got %d bytes", rr.Body.Len())
+	}
+}

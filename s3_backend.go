@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"log"
 	"math/rand"
@@ -54,6 +55,17 @@ func (s *s3Backend) Write(key key, r io.ReadCloser) error {
 
 func (s s3Backend) Read(key key) ([]byte, error) {
 	return s.bucket.Get(key.String())
+}
+
+func (s s3Backend) Size(key key) (int64, error) {
+	ls, err := s.bucket.List(key.String(), "", "", 1)
+	if err != nil {
+		return 0, err
+	}
+	if len(ls.Contents) != 1 {
+		return 0, errors.New("not found")
+	}
+	return ls.Contents[0].Size, nil
 }
 
 func (s s3Backend) Exists(key key) bool {

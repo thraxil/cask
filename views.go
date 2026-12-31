@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"text/template"
 )
@@ -49,8 +50,15 @@ func localHandler(w http.ResponseWriter, r *http.Request, s *site) {
 	}
 
 	if r.Method == "HEAD" {
+		size, err := s.Backend.Size(*k)
+		if err != nil {
+			log.Println(err)
+			http.Error(w, "error reading file", 500)
+			return
+		}
 		w.Header().Set("Content-Type", "application/octet")
 		w.Header().Set("ETag", "\""+key+"\"")
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 		return
 	}
 

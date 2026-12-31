@@ -58,6 +58,15 @@ func (d diskBackend) Read(key key) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
+func (d diskBackend) Size(key key) (int64, error) {
+	path := d.Root + key.Algorithm + "/" + key.AsPath() + "/data"
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
+}
+
 func (d diskBackend) Exists(key key) bool {
 	path := d.Root + key.Algorithm + "/" + key.AsPath() + "/data"
 	if _, err := os.Stat(path); os.IsNotExist(err) {

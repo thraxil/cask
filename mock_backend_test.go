@@ -11,6 +11,7 @@ type MockBackend struct {
 func (m MockBackend) String() string                        { return "mock" }
 func (m MockBackend) Write(key key, r io.ReadCloser) error  { return nil }
 func (m MockBackend) Read(key key) ([]byte, error)          { return nil, nil }
+func (m MockBackend) Size(key key) (int64, error)           { return 0, nil }
 func (m MockBackend) Exists(key key) bool                   { return false }
 func (m MockBackend) Delete(key key) error                  { return nil }
 func (m MockBackend) ActiveAntiEntropy(c *cluster, s site, i int) {}
@@ -29,6 +30,13 @@ func (m *MockBackendFull) Read(k key) ([]byte, error) {
 		return d, nil
 	}
 	return nil, io.EOF
+}
+
+func (m *MockBackendFull) Size(k key) (int64, error) {
+	if d, ok := m.data[k.String()]; ok {
+		return int64(len(d)), nil
+	}
+	return 0, io.EOF
 }
 
 func (m *MockBackendFull) Delete(k key) error {
