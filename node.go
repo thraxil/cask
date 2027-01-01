@@ -19,6 +19,9 @@ type node struct {
 	Writeable  bool      `json:"writeable"`
 	LastSeen   time.Time `json:"last_seen"`
 	LastFailed time.Time `json:"last_failed"`
+
+	// configured to be read-only, however much free space there is
+	readOnly bool
 }
 
 func newNode(uuid, baseURL string, writeable bool) *node {
@@ -26,6 +29,7 @@ func newNode(uuid, baseURL string, writeable bool) *node {
 		UUID:      uuid,
 		BaseURL:   baseURL,
 		Writeable: writeable,
+		readOnly:  !writeable,
 	}
 }
 
@@ -241,7 +245,7 @@ func (n *node) updateFreeSpaceStatus(minFreeSpace uint64, backend backend) {
 			n.Writeable = false
 		}
 	} else {
-		if freeSpace > minFreeSpace {
+		if freeSpace > minFreeSpace && !n.readOnly {
 			n.Writeable = true
 		}
 	}

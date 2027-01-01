@@ -156,9 +156,12 @@ many of them will likely have to move.
 CASK_WRITEABLE
 --------------
 
-Is this node writeable? If not, it will be considered read-only. This
-is useful if a node has filled up a disk. You can set it to read-only
-and still serve files from it, but it won't accept any new ones.
+Is this node writeable? Defaults to true. If you set it to false, the
+node is read-only: it still serves files, but it won't accept any new
+ones. Files already on the node stay there.
+
+A writeable node also becomes read-only by itself while its free disk
+space is below `CASK_KEEP_FREE` (in bytes, defaults to 10GB).
 
 CASK_BACKEND
 ------------
