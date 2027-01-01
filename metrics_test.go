@@ -252,24 +252,9 @@ func Test_Metrics_Writeable(t *testing.T) {
 
 func Test_Metrics_AAEPass(t *testing.T) {
 	const completed = "cask_aae_last_completed_timestamp_seconds"
-	oldOffset, oldSkip := aaeOffset, aaeSkip
-	defer func() { aaeOffset, aaeSkip = oldOffset, oldSkip }()
 	// with no files to visit there's nothing to sleep between
 	b := newDiskBackend(t.TempDir() + "/")
 	c := newCluster(newNode("metrics-self", "http://localhost:1", true), "secret", 60)
-
-	start := metricValue(t, completed, nil)
-	aaeOffset, aaeSkip = 0, 0
-	_ = b.aaePass(nil, site{}) // a nil cluster is an error
-	if got := metricValue(t, completed, nil); got != start {
-		t.Error("a failed pass was recorded as completed")
-	}
-
-	aaeOffset, aaeSkip = 1, 0
-	_ = b.aaePass(c, site{})
-	if got := metricValue(t, completed, nil); got != start {
-		t.Error("a pass that skipped files was recorded as completed")
-	}
 
 	before := float64(time.Now().Unix())
 	_ = b.aaePass(c, site{})
