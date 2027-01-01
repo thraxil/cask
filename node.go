@@ -44,12 +44,14 @@ func (n node) AddFileURL() string {
 func (n *node) AddFile(key key, f io.Reader, secret string) bool {
 	resp, err := postFile(f, n.AddFileURL(), secret)
 	if err != nil {
+		n.recordFailure("write")
 		log.Println("postFile returned false")
 		log.Println(err)
 		return false
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
+		n.recordFailure("write")
 		log.Println("didn't get a 200")
 		log.Println(resp.StatusCode)
 		return false
@@ -57,7 +59,23 @@ func (n *node) AddFile(key key, f io.Reader, secret string) bool {
 
 	b, _ := io.ReadAll(resp.Body)
 	// make sure it saved it as the same key
-	return string(b) == key.String()
+	if string(b) != key.String() {
+		n.recordFailure("write")
+		return false
+	}
+	return true
+}
+
+func (n *node) recordFailure(operation string) {
+	nodeFailures.WithLabelValues(n.UUID, operation).Inc()
+}
+
+// recordReadResponse counts unexpected statuses as failures. A 404 just means
+// that the node is fine but doesn't have the file.
+func (n *node) recordReadResponse(operation string, resp *http.Response) {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
+		n.recordFailure(operation)
+	}
 }
 
 func (n node) Unhealthy() bool {
@@ -115,9 +133,11 @@ func (n *node) Retrieve(key key, secret string) ([]byte, error) {
 	resp, err := c.Do(req)
 
 	if err != nil {
+		n.recordFailure("retrieve")
 		return nil, err
 	}
 	defer resp.Body.Close()
+	n.recordReadResponse("retrieve", resp)
 	if resp.Status != "200 OK" {
 		return nil, errors.New("404, probably")
 	}
@@ -162,8 +182,10 @@ func (n *node) RetrieveInfo(key key, secret string) (bool, error) {
 	resp, err := timedHeadRequest(url, 1*time.Second, secret)
 	if err != nil {
 		// TODO: n.LastFailed = time.Now()
+		n.recordFailure("check")
 		return false, err
 	}
+	n.recordReadResponse("check", resp)
 
 	// otherwise, we got the info
 	// TODO: n.LastSeen = time.Now()

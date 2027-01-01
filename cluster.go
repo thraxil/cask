@@ -318,7 +318,8 @@ func hashOrder(hash string, size int, ring []ringEntry) []node {
 			seen[r.Node.UUID] = true
 		}
 	}
-	return results
+	// there may be fewer distinct nodes than size. leave off the blanks
+	return results[:i]
 }
 
 func (c *cluster) Retrieve(key key) ([]byte, error) {

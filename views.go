@@ -129,6 +129,7 @@ func fileHandler(w http.ResponseWriter, r *http.Request, s *site) {
 			http.Error(w, "error reading file", 500)
 			return
 		}
+		fileLookups.WithLabelValues("local").Inc()
 		w.Header().Set("Content-Type", "application/octet")
 		w.Header().Set("ETag", "\""+key+"\"")
 		_, _ = w.Write(data)
@@ -142,9 +143,11 @@ func fileHandler(w http.ResponseWriter, r *http.Request, s *site) {
 
 	data, err := s.Cluster.Retrieve(*k)
 	if err != nil {
+		fileLookups.WithLabelValues("miss").Inc()
 		http.Error(w, "not found", 404)
 		return
 	}
+	fileLookups.WithLabelValues("cluster").Inc()
 	w.Header().Set("ETag", "\""+key+"\"")
 	_, _ = w.Write(data)
 }

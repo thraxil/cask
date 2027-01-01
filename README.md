@@ -52,6 +52,39 @@ These limitations are because Cask is meant to be a component in a
 larger system.
 
 
+Metrics
+=======
+
+Each node serves [Prometheus](https://prometheus.io/) metrics about itself
+at `/metrics`. Besides the standard Go runtime and process metrics:
+
+* `cask_http_request_duration_seconds`: histogram of request times by
+  `route`, `method`, and `code`. Its `_count` series is the number of requests.
+* `cask_file_lookups_total`: `GET /file/<Key>/` requests by `result`: `local`
+  (this node had it), `cluster` (fetched from another node), or `miss`.
+  Requests answered with a 304 are not counted.
+* `cask_node_failures_total`: failed requests to other nodes by `node` (UUID)
+  and `operation` (`retrieve`, `check`, or `write`). A node not having a
+  file is not a failure.
+* `cask_verify_total`: integrity checks of local files by `result`: `ok`,
+  `repaired`, or `failed`.
+* `cask_aae_files_checked_total` and `cask_aae_failures_total`: active
+  anti-entropy progress and errors.
+* `cask_rebalance_*_total`, `cask_cluster_*`, and `cask_disk_free_bytes`:
+  rebalancing, cluster membership, and free disk space.
+
+Some useful queries:
+
+    # requests per second
+    sum by (instance) (rate(cask_http_request_duration_seconds_count[5m]))
+
+    # 95th percentile request time for each route
+    histogram_quantile(0.95, sum by (le, route) (rate(cask_http_request_duration_seconds_bucket[5m])))
+
+    # local hit ratio
+    sum(rate(cask_file_lookups_total{result="local"}[5m])) / sum(rate(cask_file_lookups_total[5m]))
+
+
 Configuration
 =============
 
