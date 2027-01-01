@@ -41,7 +41,9 @@ func TestVisitSleeps(t *testing.T) {
 	s.rebalancer = newRebalancer(c, s)
 
 	start := time.Now()
-	_ = visit(path, f, nil, c, s)
+	expectIncrease(t, "cask_aae_files_checked_total", nil, 1, func() {
+		_ = visit(path, f, nil, c, s)
+	})
 	elapsed := time.Since(start)
 
 	if elapsed < 1*time.Second {

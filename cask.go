@@ -18,10 +18,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-func makeHandler(fn func(http.ResponseWriter, *http.Request, *site), s *site) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func makeHandler(pattern string, fn func(http.ResponseWriter, *http.Request, *site), s *site) http.HandlerFunc {
+	return instrumentHandler(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fn(w, r, s)
-	}
+	}))
 }
 
 var (
@@ -153,19 +153,22 @@ func main() {
 	log.Println("AAEInterval: " + strconv.Itoa(c.AAEInterval))
 	log.Println("=======================================")
 
-	http.HandleFunc("GET /", makeHandler(clusterInfoHandler, s))
-	http.HandleFunc("POST /", makeHandler(postFileHandler, s))
+	handle := func(pattern string, fn func(http.ResponseWriter, *http.Request, *site)) {
+		http.Handle(pattern, makeHandler(pattern, fn, s))
+	}
+	handle("GET /", clusterInfoHandler)
+	handle("POST /", postFileHandler)
 
-	http.HandleFunc("GET /local/", makeHandler(localPostFormHandler, s))
-	http.HandleFunc("POST /local/", makeHandler(handleLocalPost, s))
-	http.HandleFunc("GET /local/{key}/", makeHandler(localHandler, s))
+	handle("GET /local/", localPostFormHandler)
+	handle("POST /local/", handleLocalPost)
+	handle("GET /local/{key}/", localHandler)
 
-	http.HandleFunc("GET /file/{key}/", makeHandler(fileHandler, s))
-	http.HandleFunc("GET /join/", makeHandler(joinFormHandler, s))
-	http.HandleFunc("POST /join/", makeHandler(joinHandler, s))
-	http.HandleFunc("GET /config/", makeHandler(configHandler, s))
-	http.HandleFunc("GET /log/", makeHandler(logHandler, s))
-	http.HandleFunc("GET /upload/", makeHandler(uploadFormHandler, s))
+	handle("GET /file/{key}/", fileHandler)
+	handle("GET /join/", joinFormHandler)
+	handle("POST /join/", joinHandler)
+	handle("GET /config/", configHandler)
+	handle("GET /log/", logHandler)
+	handle("GET /upload/", uploadFormHandler)
 
 	http.HandleFunc("GET /favicon.ico", faviconHandler)
 	http.Handle("GET /metrics", promhttp.Handler())

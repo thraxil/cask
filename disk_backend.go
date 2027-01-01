@@ -165,18 +165,22 @@ func (v *diskVerifier) VerifyKey(key key) error {
 
 func (v *diskVerifier) doVerify(path string, key key, h string) error {
 	if key.String() == "sha1:"+h {
+		verifications.WithLabelValues("ok").Inc()
 		return nil
 	}
 	log.Printf("corrupted file %s\n", path)
 	repaired, err := v.repairFile(path, key)
 	if err != nil {
+		verifications.WithLabelValues("failed").Inc()
 		log.Printf("error trying to repair file")
 		return err
 	}
 	if repaired {
+		verifications.WithLabelValues("repaired").Inc()
 		log.Printf("successfully repaired file")
 		return nil
 	}
+	verifications.WithLabelValues("failed").Inc()
 	return errors.New("unrepairable file")
 }
 
@@ -225,6 +229,7 @@ func visit(path string, f os.FileInfo, err error, c *cluster, s site) error {
 
 	defer func() {
 		if r := recover(); r != nil {
+			aaeFailures.Inc()
 			log.Printf("Error in active anti-entropy.visit() [%s] %s\n", c.Myself.UUID, path)
 			log.Println(r)
 		}
@@ -241,6 +246,7 @@ func visit(path string, f os.FileInfo, err error, c *cluster, s site) error {
 	}()
 
 	log.Printf("AAE visiting %s\n", path)
+	aaeFilesChecked.Inc()
 
 	key, err := keyFromPath(path)
 	if err != nil {
@@ -276,7 +282,11 @@ func visit(path string, f os.FileInfo, err error, c *cluster, s site) error {
 func makeVisitor(fn func(string, os.FileInfo, error, *cluster, site) error,
 	c *cluster, s site) func(path string, f os.FileInfo, err error) error {
 	return func(path string, f os.FileInfo, err error) error {
-		return fn(path, f, err, c, s)
+		err = fn(path, f, err, c, s)
+		if err != nil {
+			aaeFailures.Inc()
+		}
+		return err
 	}
 }
 

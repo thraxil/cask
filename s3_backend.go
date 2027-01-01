@@ -90,8 +90,10 @@ func (s *s3Backend) ActiveAntiEntropy(cluster *cluster, site site, interval int)
 			if err != nil {
 				continue
 			}
+			aaeFilesChecked.Inc()
 			err = site.Rebalance(*key)
 			if err != nil {
+				aaeFailures.Inc()
 				log.Println(err)
 			}
 		}

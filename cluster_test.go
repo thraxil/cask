@@ -484,3 +484,13 @@ func Test_Cluster_AddFile_With_Neighbor(t *testing.T) {
 		t.Error("AddFile failed")
 	}
 }
+
+// gossip adds a node to its own neighbors list, so the number of distinct
+// nodes in the ring can be smaller than the requested size
+func Test_hashOrder_NoBlankNodes(t *testing.T) {
+	ring := neighborsToRing([]node{*newNode("a", "http://a", true), *newNode("b", "http://b", true)})
+	order := hashOrder("sha1:da39a3ee5e6b4b0d3255bfef95601890afd80709", 3, ring)
+	if len(order) != 2 {
+		t.Errorf("expected 2 nodes, got %d: %v", len(order), order)
+	}
+}
