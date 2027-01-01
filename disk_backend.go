@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,16 +31,9 @@ func (d diskBackend) String() string {
 func (d *diskBackend) Write(key key, r io.ReadCloser) error {
 	path := d.Root + key.Algorithm + "/" + key.AsPath()
 	log.Printf("writing to %s\n", path)
-	err := os.MkdirAll(path, 0755)
+	f, err := createDataFile(path)
 	if err != nil {
-		log.Println("couldn't make directory path")
-		log.Println(err)
-		return err
-	}
-	fullpath := path + "/data"
-	f, err := os.OpenFile(fullpath, os.O_CREATE|os.O_RDWR, 0644)
-	if err != nil {
-		log.Println("couldn't write file")
+		log.Println("couldn't create file")
 		log.Println(err)
 		return err
 	}
@@ -51,6 +45,24 @@ func (d *diskBackend) Write(key key, r io.ReadCloser) error {
 		return err
 	}
 	return nil
+}
+
+// createDataFile makes the directory for a key and opens the data file in it. A
+// Delete of a nearby key can remove the new directories while they're still
+// empty, so this tries again if they disappear.
+func createDataFile(path string) (f *os.File, err error) {
+	for range 100 {
+		err = os.MkdirAll(path, 0755)
+		if err == nil {
+			f, err = os.OpenFile(path+"/data", os.O_CREATE|os.O_RDWR, 0644)
+		}
+		// MkdirAll can also fail with "exists", if a directory that
+		// another Write made is deleted while MkdirAll is checking it
+		if !os.IsNotExist(err) && !os.IsExist(err) {
+			break
+		}
+	}
+	return f, err
 }
 
 func (d diskBackend) Read(key key) ([]byte, error) {
@@ -68,7 +80,19 @@ func (d diskBackend) Exists(key key) bool {
 
 func (d diskBackend) Delete(key key) error {
 	path := d.Root + key.Algorithm + "/" + key.AsPath()
-	return os.RemoveAll(path)
+	if err := os.RemoveAll(path); err != nil {
+		return err
+	}
+	// Remove the parent directories that are now empty too. Otherwise they
+	// pile up, and AAE has to read them all. os.Remove fails on a directory
+	// that isn't empty, so this can't remove other files.
+	for range strings.Count(key.AsPath(), "/") {
+		path = filepath.Dir(path)
+		if os.Remove(path) != nil {
+			break
+		}
+	}
+	return nil
 }
 
 // the only File methods that we care about
@@ -86,6 +110,10 @@ func basename(path string) string {
 }
 
 func visitPreChecks(path string, f fileish, err error, c *cluster) (bool, error) {
+	if os.IsNotExist(err) {
+		// deleted since its parent directory was read
+		return true, nil
+	}
 	if err != nil {
 		log.Printf("visit was handed an error: %s", err.Error())
 		return true, err
