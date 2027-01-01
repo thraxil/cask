@@ -158,6 +158,11 @@ type pingResponse struct {
 	Err  error
 }
 
+// How long to wait for a node to say whether it has a file. Rebalancing treats
+// no answer as not having it and sends the whole file, so this has to allow for
+// nodes with busy disks.
+const checkTimeout = 5 * time.Second
+
 func timedHeadRequest(url string, duration time.Duration, secret string) (resp *http.Response, err error) {
 	rc := make(chan pingResponse, 1)
 	go func() {
@@ -183,7 +188,7 @@ func timedHeadRequest(url string, duration time.Duration, secret string) (resp *
 
 func (n *node) RetrieveInfo(key key, secret string) (bool, error) {
 	url := n.retrieveInfoURL(key)
-	resp, err := timedHeadRequest(url, 1*time.Second, secret)
+	resp, err := timedHeadRequest(url, checkTimeout, secret)
 	if err != nil {
 		// TODO: n.LastFailed = time.Now()
 		n.recordFailure("check")
