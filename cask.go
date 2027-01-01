@@ -83,7 +83,7 @@ func init() {
 }
 
 type config struct {
-	Writeable       bool
+	Writeable       bool   `default:"true"`
 	BaseURL         string `envconfig:"BASE_URL"`
 	UUID            string
 	Backend         string
