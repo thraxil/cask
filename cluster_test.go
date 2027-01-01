@@ -258,9 +258,12 @@ func Test_Cluster_AddFile(t *testing.T) {
 
 func Test_GetBroadcasts(t *testing.T) {
 	// Need to initialize broadcasts queue which is a global
-	_ = startMemberList(newCluster(newNode("testuuid", "http://localhost:1000", true), "clustersecret", 60), config{GossipPort: 12345})
-	// defer cleanup?
-	
+	// (port 0 picks a free port)
+	err := startMemberList(newCluster(newNode("testuuid", "http://localhost:1000", true), "clustersecret", 60), config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	n := newNode("testuuid", "http://localhost:1000", true)
 	c := newCluster(n, "clustersecret", 60)
 	
