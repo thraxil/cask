@@ -224,11 +224,6 @@ func (v *diskVerifier) replaceFile(path string, file []byte) error {
 }
 
 func visit(path string, f os.FileInfo, err error, c *cluster, s site) error {
-	if aaeSkip < aaeOffset {
-		aaeSkip++
-		return nil
-	}
-
 	defer func() {
 		if r := recover(); r != nil {
 			aaeFailures.Inc()
@@ -287,27 +282,24 @@ func makeVisitor(fn func(string, os.FileInfo, error, *cluster, site) error,
 		err = fn(path, f, err, c, s)
 		if err != nil {
 			aaeFailures.Inc()
+			log.Printf("AAE failed on %s: %v\n", path, err)
 		}
-		return err
+		// returning the error would end the pass, and one bad file
+		// shouldn't keep the rest from being checked
+		return nil
 	}
 }
 
-var aaeOffset = 0
-var aaeSkip = 0
-
 func (d diskBackend) ActiveAntiEntropy(cluster *cluster, site site, interval int) {
-	aaeOffset = rand.Intn(10000)
 	for {
 		_, err := os.ReadDir(d.Root)
 		if err != nil {
 			fmt.Printf("Can't get a directory listing for %s. Let's fail fast.\n", d.Root)
 			os.Exit(1)
 		}
-		if aaeSkip >= aaeOffset {
-			jitter := rand.Intn(5)
-			time.Sleep(time.Duration(interval+jitter) * time.Second)
-			log.Println("AAE starting at the top")
-		}
+		jitter := rand.Intn(5)
+		time.Sleep(time.Duration(interval+jitter) * time.Second)
+		log.Println("AAE starting at the top")
 		err = d.aaePass(cluster, site)
 		if err != nil {
 			log.Printf("randwalk.Walk() returned %v\n", err)
@@ -315,14 +307,11 @@ func (d diskBackend) ActiveAntiEntropy(cluster *cluster, site site, interval int
 	}
 }
 
-// aaePass visits every file once, stopping at the first error.
+// aaePass visits every file once, in random order.
 func (d diskBackend) aaePass(cluster *cluster, site site) error {
-	// after a restart, visit() skips ahead by a random number of files, so
-	// the passes that it does that in aren't complete
-	partial := aaeSkip < aaeOffset
 	start := time.Now()
 	err := randwalk.Walk(d.Root, makeVisitor(visit, cluster, site))
-	if err == nil && !partial {
+	if err == nil {
 		recordAAEPass(start)
 	}
 	return err

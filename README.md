@@ -73,8 +73,9 @@ at `/metrics`. Besides the standard Go runtime and process metrics:
 * `cask_aae_last_completed_timestamp_seconds` and
   `cask_aae_last_pass_duration_seconds`: when active anti-entropy last
   finished a full pass, and how long that took. Both are 0 until the first
-  full pass after startup. On the disk backend, an error ends a pass early,
-  and it doesn't count as completed. On S3, a pass covers at most 1000 keys.
+  full pass after startup. Files that fail are counted in
+  `cask_aae_failures_total` and don't end the pass. On S3, a pass covers at
+  most 1000 keys.
 * `cask_uploads_total`: files uploaded through this node by the number of
   `copies` saved. An upload succeeds if at least one copy is saved, so watch
   this for uploads that are under-replicated.
