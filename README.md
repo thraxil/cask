@@ -85,6 +85,17 @@ Some useful queries:
     sum(rate(cask_file_lookups_total{result="local"}[5m])) / sum(rate(cask_file_lookups_total[5m]))
 
 
+Deploying
+=========
+
+CI publishes a release for each commit to `main` that passes the tests.
+`make deploy` deploys the latest one to thunk through the ansible cask role
+in `~/code/sys/ansible/home` (`ANSIBLE_DIR`), running only that role. It
+updates the pinned version there and restarts the nodes one at a time.
+`make deploy VERSION=r3` deploys a particular release, for example to roll
+back.
+
+
 Configuration
 =============
 
