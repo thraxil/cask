@@ -2,7 +2,6 @@ package main
 
 import (
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -91,9 +90,6 @@ func init() {
 	}
 	for _, result := range []string{"ok", "repaired", "failed"} {
 		verifications.WithLabelValues(result)
-	}
-	for copies := 0; copies <= defaultReplication; copies++ {
-		uploads.WithLabelValues(strconv.Itoa(copies))
 	}
 }
 

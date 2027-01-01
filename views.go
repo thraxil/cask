@@ -173,8 +173,9 @@ func clusterInfoHandler(w http.ResponseWriter, r *http.Request, s *site) {
 	_ = t.Execute(w, p)
 }
 
-var defaultReplication = 3
-var minReplication = 1
+// an upload succeeds if at least this many copies are saved. Anti-entropy
+// makes the rest of them later.
+const minReplication = 1
 
 type postResponse struct {
 	Key     string `json:"key"`
@@ -199,7 +200,7 @@ func postFileHandler(w http.ResponseWriter, r *http.Request, s *site) {
 		return
 	}
 	_, _ = f.Seek(0, 0)
-	success := s.Cluster.AddFile(*key, f, defaultReplication, minReplication)
+	success := s.Cluster.AddFile(*key, f, s.Replication, minReplication)
 	pr := postResponse{
 		Key:     key.String(),
 		Success: success,
