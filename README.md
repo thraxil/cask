@@ -104,6 +104,17 @@ Some useful queries:
     cask_disk_free_bytes < 1.1 * cask_disk_min_free_bytes
 
 
+Deploying
+=========
+
+CI publishes a release for each commit to `main` that passes the tests.
+`make deploy` deploys the latest one to thunk through the ansible cask role
+in `~/code/sys/ansible/home` (`ANSIBLE_DIR`), running only that role. It
+updates the pinned version there and restarts the nodes one at a time.
+`make deploy VERSION=r3` deploys a particular release, for example to roll
+back.
+
+
 Configuration
 =============
 
