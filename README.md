@@ -70,8 +70,21 @@ at `/metrics`. Besides the standard Go runtime and process metrics:
   `repaired`, or `failed`.
 * `cask_aae_files_checked_total` and `cask_aae_failures_total`: active
   anti-entropy progress and errors.
-* `cask_rebalance_*_total`, `cask_cluster_*`, and `cask_disk_free_bytes`:
-  rebalancing, cluster membership, and free disk space.
+* `cask_aae_last_completed_timestamp_seconds` and
+  `cask_aae_last_pass_duration_seconds`: when active anti-entropy last
+  finished a full pass, and how long that took. Both are 0 until the first
+  full pass after startup. On the disk backend, an error ends a pass early,
+  and it doesn't count as completed. On S3, a pass covers at most 1000 keys.
+* `cask_uploads_total`: files uploaded through this node by the number of
+  `copies` saved. An upload succeeds if at least one copy is saved, so watch
+  this for uploads that are under-replicated.
+* `cask_rebalance_*_total`: rebalancing activity. `cask_rebalance_copies_total`
+  counts the copies written to other nodes.
+* `cask_node_writeable`, `cask_disk_free_bytes`, and
+  `cask_disk_min_free_bytes`: whether the node accepts writes, its free disk
+  space, and the level below which it becomes read-only. These are updated
+  about every 15 minutes.
+* `cask_cluster_*`: cluster membership.
 
 Some useful queries:
 
@@ -83,6 +96,12 @@ Some useful queries:
 
     # local hit ratio
     sum(rate(cask_file_lookups_total{result="local"}[5m])) / sum(rate(cask_file_lookups_total[5m]))
+
+    # uploads in the last hour that got fewer than 3 copies
+    sum(increase(cask_uploads_total{copies=~"0|1|2"}[1h]))
+
+    # nodes that are within 10% of becoming read-only
+    cask_disk_free_bytes < 1.1 * cask_disk_min_free_bytes
 
 
 Configuration

@@ -2,6 +2,8 @@ package main
 
 import (
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -37,6 +39,33 @@ var (
 		Name: "cask_aae_failures_total",
 		Help: "Active anti-entropy visits that ended in an error",
 	})
+	aaeLastCompleted = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "cask_aae_last_completed_timestamp_seconds",
+		Help: "When active anti-entropy last finished a full pass, or 0 if it hasn't since startup",
+	})
+	aaeLastDuration = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "cask_aae_last_pass_duration_seconds",
+		Help: "How long the last completed active anti-entropy pass took",
+	})
+
+	uploads = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "cask_uploads_total",
+		Help: "Files uploaded to the cluster through this node by the number of copies saved",
+	}, []string{"copies"})
+
+	rebalanceCopies = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "cask_rebalance_copies_total",
+		Help: "Copies written to other nodes by rebalancing",
+	})
+
+	nodeWriteable = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "cask_node_writeable",
+		Help: "1 if this node accepts writes, 0 if it is read-only",
+	})
+	diskMinFreeSpace = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "cask_disk_min_free_bytes",
+		Help: "Free disk space below which this node becomes read-only",
+	})
 )
 
 func init() {
@@ -47,6 +76,12 @@ func init() {
 		verifications,
 		aaeFilesChecked,
 		aaeFailures,
+		aaeLastCompleted,
+		aaeLastDuration,
+		uploads,
+		rebalanceCopies,
+		nodeWriteable,
+		diskMinFreeSpace,
 	)
 
 	// start known series at zero so that rates and ratios work
@@ -57,6 +92,14 @@ func init() {
 	for _, result := range []string{"ok", "repaired", "failed"} {
 		verifications.WithLabelValues(result)
 	}
+	for copies := 0; copies <= defaultReplication; copies++ {
+		uploads.WithLabelValues(strconv.Itoa(copies))
+	}
+}
+
+func recordAAEPass(start time.Time) {
+	aaeLastCompleted.SetToCurrentTime()
+	aaeLastDuration.Set(time.Since(start).Seconds())
 }
 
 // instrumentHandler records timings labelled with the route pattern rather

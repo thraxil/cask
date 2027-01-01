@@ -79,6 +79,7 @@ func (s *s3Backend) ActiveAntiEntropy(cluster *cluster, site site, interval int)
 			log.Fatal(err)
 		}
 
+		start := time.Now()
 		n := len(res.Contents)
 		idxes := rand.Perm(n)
 		for _, i := range idxes {
@@ -97,6 +98,7 @@ func (s *s3Backend) ActiveAntiEntropy(cluster *cluster, site site, interval int)
 				log.Println(err)
 			}
 		}
+		recordAAEPass(start)
 	}
 
 }

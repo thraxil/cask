@@ -102,6 +102,7 @@ func (r rebalancer) retrieveReplica(key key, n node, satisfied bool) int {
 			return 0
 		}
 		if n.AddFile(key, buf, r.c.secret) {
+			rebalanceCopies.Inc()
 			log.Printf("replicated %s\n", key)
 			return 1
 		}

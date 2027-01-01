@@ -6,6 +6,7 @@ import (
 	"log"
 	"mime/multipart"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/memberlist"
@@ -367,6 +368,7 @@ func (c *cluster) AddFile(key key, f multipart.File, replication int, minReplica
 			}
 		}
 	}
+	uploads.WithLabelValues(strconv.Itoa(saveCount)).Inc()
 	return saveCount >= minReplication
 }
 
