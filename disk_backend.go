@@ -306,11 +306,24 @@ func (d diskBackend) ActiveAntiEntropy(cluster *cluster, site site, interval int
 			time.Sleep(time.Duration(interval+jitter) * time.Second)
 			log.Println("AAE starting at the top")
 		}
-		err = randwalk.Walk(d.Root, makeVisitor(visit, cluster, site))
+		err = d.aaePass(cluster, site)
 		if err != nil {
 			log.Printf("randwalk.Walk() returned %v\n", err)
 		}
 	}
+}
+
+// aaePass visits every file once, stopping at the first error.
+func (d diskBackend) aaePass(cluster *cluster, site site) error {
+	// after a restart, visit() skips ahead by a random number of files, so
+	// the passes that it does that in aren't complete
+	partial := aaeSkip < aaeOffset
+	start := time.Now()
+	err := randwalk.Walk(d.Root, makeVisitor(visit, cluster, site))
+	if err == nil && !partial {
+		recordAAEPass(start)
+	}
+	return err
 }
 
 func (d diskBackend) FreeSpace() uint64 {
