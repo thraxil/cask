@@ -328,6 +328,10 @@ func (d diskBackend) aaePass(cluster *cluster, site site) error {
 	return err
 }
 
+func (d diskBackend) LimitedSpace() bool {
+	return true
+}
+
 func (d diskBackend) FreeSpace() uint64 {
 	var stat syscall.Statfs_t
 	_ = syscall.Statfs(d.Root, &stat)

@@ -277,7 +277,7 @@ const clusterTemplate = `
 <h1>Node: {{.Myself.UUID}}</h1>
 <table class="table">
 <tr><th>Backend</th><td>{{.Site.Backend}}</td></tr>
-<tr><th>Free Space</th><td>{{.Site.Backend.FreeSpace}}</td></tr>
+<tr><th>Free Space</th><td>{{if .Site.Backend.LimitedSpace}}{{.Site.Backend.FreeSpace}}{{else}}unlimited{{end}}</td></tr>
 <tr><th>Base</th><td>{{.Myself.BaseURL}}</td></tr>
 <tr><th>Writeable</th><td>{{.Myself.Writeable}}</td></tr>
 <tr><th>Replication</th><td>{{.Site.Replication}}</td></tr>

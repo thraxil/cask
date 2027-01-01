@@ -237,16 +237,18 @@ func doublecheckReplica(f []byte, key key) bool {
 }
 
 func (n *node) updateFreeSpaceStatus(minFreeSpace uint64, backend backend) {
-	freeSpace := backend.FreeSpace()
-	diskFreeSpace.Set(float64(freeSpace))
-	diskMinFreeSpace.Set(float64(minFreeSpace))
-	if n.Writeable {
-		if freeSpace < minFreeSpace {
-			n.Writeable = false
-		}
-	} else {
-		if freeSpace > minFreeSpace && !n.readOnly {
-			n.Writeable = true
+	if backend.LimitedSpace() {
+		freeSpace := backend.FreeSpace()
+		diskFreeSpace.Set(float64(freeSpace))
+		diskMinFreeSpace.Set(float64(minFreeSpace))
+		if n.Writeable {
+			if freeSpace < minFreeSpace {
+				n.Writeable = false
+			}
+		} else {
+			if freeSpace > minFreeSpace && !n.readOnly {
+				n.Writeable = true
+			}
 		}
 	}
 	if n.Writeable {

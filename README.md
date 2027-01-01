@@ -83,7 +83,7 @@ at `/metrics`. Besides the standard Go runtime and process metrics:
 * `cask_node_writeable`, `cask_disk_free_bytes`, and
   `cask_disk_min_free_bytes`: whether the node accepts writes, its free disk
   space, and the level below which it becomes read-only. These are updated
-  about every 15 minutes.
+  about every 15 minutes. The disk space metrics stay at 0 with the S3 backend.
 * `cask_cluster_*`: cluster membership.
 
 Some useful queries:
@@ -161,7 +161,8 @@ node is read-only: it still serves files, but it won't accept any new
 ones. Files already on the node stay there.
 
 A writeable node also becomes read-only by itself while its free disk
-space is below `CASK_KEEP_FREE` (in bytes, defaults to 10GB).
+space is below `CASK_KEEP_FREE` (in bytes, defaults to 10GB). This doesn't
+apply to the S3 backend.
 
 CASK_BACKEND
 ------------
