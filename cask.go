@@ -24,10 +24,7 @@ func makeHandler(pattern string, fn func(http.ResponseWriter, *http.Request, *si
 	}))
 }
 
-var (
-	broadcasts *memberlist.TransmitLimitedQueue
-	mlist      *memberlist.Memberlist
-)
+var mlist *memberlist.Memberlist
 
 var (
 	// rebalance related
@@ -217,14 +214,6 @@ func startMemberList(cluster *cluster, conf config) error {
 	c.Name = hostname + "-" + fmt.Sprintf("%d", conf.GossipPort)
 	c.Delegate = cluster
 	c.Events = cluster
-	// gossip uses this as soon as there is another node to talk to, so it has
-	// to exist before we join any
-	broadcasts = &memberlist.TransmitLimitedQueue{
-		NumNodes: func() int {
-			return mlist.NumMembers()
-		},
-		RetransmitMult: 3,
-	}
 	// assign to the global mlist, which joinHandler uses
 	var err error
 	mlist, err = memberlist.Create(c)

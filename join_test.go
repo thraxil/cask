@@ -50,10 +50,10 @@ func Test_startMemberList_SlowNeighbor(t *testing.T) {
 	}
 	defer stalled.Close()
 
-	broadcasts = nil
 	c := newCluster(newNode("testuuid", "http://localhost:1000", true), "secret", 60)
 	neighbors := peer.LocalNode().Address() + "," + stalled.Addr().String()
 	if err := startMemberList(c, config{Neighbors: neighbors}); err != nil {
 		t.Fatal(err)
 	}
+	_ = mlist.Shutdown()
 }
