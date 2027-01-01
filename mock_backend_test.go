@@ -15,6 +15,7 @@ func (m MockBackend) Exists(key key) bool                   { return false }
 func (m MockBackend) Delete(key key) error                  { return nil }
 func (m MockBackend) ActiveAntiEntropy(c *cluster, s site, i int) {}
 func (m MockBackend) NewVerifier(c *cluster) verifier       { return &MockVerifier{} }
+func (m MockBackend) LimitedSpace() bool                    { return true }
 func (m MockBackend) FreeSpace() uint64                     { return m.freeSpace }
 
 type MockBackendFull struct {

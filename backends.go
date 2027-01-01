@@ -13,5 +13,8 @@ type backend interface {
 	Delete(key) error
 	ActiveAntiEntropy(*cluster, site, int)
 	NewVerifier(*cluster) verifier
+	// LimitedSpace is whether the backend can run out of space. If not,
+	// FreeSpace is meaningless.
+	LimitedSpace() bool
 	FreeSpace() uint64
 }
