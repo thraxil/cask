@@ -1,5 +1,7 @@
 package main
 
+import "strconv"
+
 type site struct {
 	Node           *node
 	Cluster        *cluster
@@ -36,6 +38,10 @@ func newSite(n *node, c *cluster, b backend, replication, maxReplication int, cl
 		AAEInterval:    aaeInterval,
 		MaxUploadSize:  maxUploadSize,
 		LogCache:       logCache,
+	}
+	// start at zero, so that rates work before the first upload of each kind
+	for copies := 0; copies <= replication; copies++ {
+		uploads.WithLabelValues(strconv.Itoa(copies))
 	}
 	s.verifier = b.NewVerifier(c)
 	s.rebalancer = newRebalancer(c, *s)

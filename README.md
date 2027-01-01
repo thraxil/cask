@@ -97,7 +97,7 @@ Some useful queries:
     # local hit ratio
     sum(rate(cask_file_lookups_total{result="local"}[5m])) / sum(rate(cask_file_lookups_total[5m]))
 
-    # uploads in the last hour that got fewer than 3 copies
+    # uploads in the last hour that got fewer than 3 copies (for CASK_REPLICATION=3)
     sum(increase(cask_uploads_total{copies=~"0|1|2"}[1h]))
 
     # nodes that are within 10% of becoming read-only
@@ -185,9 +185,10 @@ bootstrapping the cluster.
 CASK_REPLICATION
 ----------------
 
-How many nodes to attempt to replicate to. You will want to have at
-least this many (writeable) nodes in your cluster. If it can't write a
-file to this many nodes, it will fail on upload and complain.
+How many nodes to attempt to replicate to. Defaults to 1. You will want
+to have at least this many (writeable) nodes in your cluster. An upload
+succeeds as long as at least one copy is saved. If there are fewer copies
+than this, active anti-entropy makes the rest when it gets to the file.
 
 CASK_MAX_REPLICATION
 --------------------
