@@ -225,7 +225,6 @@ func joinHandler(w http.ResponseWriter, r *http.Request, s *site) {
 	secret := r.FormValue("secret")
 	if !s.Cluster.CheckSecret(secret) {
 		log.Println("got an unauthorized join attempt")
-		log.Println(secret)
 		http.Error(w, "need to know the secret knock", http.StatusForbidden)
 		return
 	}
