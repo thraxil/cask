@@ -362,6 +362,7 @@ func Test_joinHandler_Success(t *testing.T) {
 	if err := startMemberList(c, config{}); err != nil {
 		t.Fatal(err)
 	}
+	defer func() { _ = mlist.Shutdown() }()
 
 	conf := memberlist.DefaultLocalConfig()
 	conf.Name = "join-test-peer"

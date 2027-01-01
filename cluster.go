@@ -53,7 +53,8 @@ func (c *cluster) jsonSerialize() []byte {
 
 // implement memberlist.Delegate interface
 func (c *cluster) GetBroadcasts(overhead, limit int) [][]byte {
-	return broadcasts.GetBroadcasts(overhead, limit)
+	// we have no messages of our own to send
+	return nil
 }
 
 func (c *cluster) NodeMeta(limit int) []byte {
