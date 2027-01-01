@@ -205,6 +205,17 @@ func (c *cluster) FailedNeighbor(neighbor node) {
 	}
 }
 
+// ReadFailed notes that a node couldn't be read from. Unlike FailedNeighbor, it
+// doesn't stop writes to it.
+func (c *cluster) ReadFailed(neighbor node) {
+	c.chF <- func() {
+		if n, ok := c.neighbors[neighbor.UUID]; ok {
+			n.LastFailed = time.Now()
+			c.neighbors[neighbor.UUID] = n
+		}
+	}
+}
+
 type listResp struct {
 	Ns []node
 }
@@ -324,9 +335,28 @@ func hashOrder(hash string, size int, ring []ringEntry) []node {
 	return results[:i]
 }
 
+// how long to try a node last after it fails
+const failedNodeDelay = 30 * time.Second
+
+// failedLast moves nodes that failed recently to the end. They still have to be
+// tried, since one of them could have the only copy. This is only for choosing
+// where to read from: rebalancing uses ReadOrder to decide where files belong,
+// which shouldn't change because of a failure.
+func failedLast(nodes []node) []node {
+	var ok, failed []node
+	for _, n := range nodes {
+		if time.Since(n.LastFailed) < failedNodeDelay {
+			failed = append(failed, n)
+		} else {
+			ok = append(ok, n)
+		}
+	}
+	return append(ok, failed...)
+}
+
 func (c *cluster) Retrieve(key key) ([]byte, error) {
 	// we don't have the full-size, so check the cluster
-	nodesToCheck := c.ReadOrder(key.String())
+	nodesToCheck := failedLast(c.ReadOrder(key.String()))
 	// this is where we go down the list and ask the other
 	// nodes for the image
 	// TODO: parallelize this
@@ -342,8 +372,12 @@ func (c *cluster) Retrieve(key key) ([]byte, error) {
 			log.Println("   they had it")
 			return f, nil
 		}
-		log.Println("   they didn't have it. try another")
-		// that node didn't have it so we keep going
+		if errors.Is(err, errNotFound) {
+			log.Println("   they didn't have it. try another")
+		} else {
+			log.Printf("   request failed: %v. try another\n", err)
+			c.ReadFailed(n)
+		}
 	}
 	return nil, errors.New("not found in the cluster")
 }

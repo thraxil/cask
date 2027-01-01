@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"errors"
 	"fmt"
@@ -9,9 +10,33 @@ import (
 	"log"
 	"math/rand"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"time"
 )
+
+// the node is fine, but it doesn't have the file
+var errNotFound = errors.New("404, probably")
+
+// Limits on how long to wait for another node. Gossip removes nodes that are
+// down within seconds, but not ones that are up and too slow to be useful.
+var (
+	downloadStallTimeout = 10 * time.Second
+	uploadBaseTimeout    = 30 * time.Second
+)
+
+// uploadTimeout allows an extra second per megabyte
+func uploadTimeout(size int) time.Duration {
+	return uploadBaseTimeout + time.Duration(size)*time.Microsecond
+}
+
+// nodeTransport is the default one, except that it gives up sooner on nodes
+// that don't accept connections
+var nodeTransport = func() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.DialContext = (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	return t
+}()
 
 type node struct {
 	UUID       string    `json:"uuid"`
@@ -101,7 +126,7 @@ func postFile(f io.Reader, targetURL, secret string) (*http.Response, error) {
 	// do not defer this or it will make and empty POST request
 	bodyWriter.Close()
 	contentType := bodyWriter.FormDataContentType()
-	c := http.Client{}
+	c := http.Client{Transport: nodeTransport, Timeout: uploadTimeout(bodyBuf.Len())}
 	req, err := http.NewRequest("POST", targetURL, bodyBuf)
 	if err != nil {
 		return nil, err
@@ -128,8 +153,15 @@ func (n node) retrieveURL(key key) string {
 }
 
 func (n *node) Retrieve(key key, secret string) ([]byte, error) {
-	c := http.Client{}
-	req, err := http.NewRequest("GET", n.retrieveURL(key), nil)
+	// give up if the node stops sending for too long, however long the whole
+	// file takes
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stalled := time.AfterFunc(downloadStallTimeout, cancel)
+	defer stalled.Stop()
+
+	c := http.Client{Transport: nodeTransport}
+	req, err := http.NewRequestWithContext(ctx, "GET", n.retrieveURL(key), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -142,11 +174,32 @@ func (n *node) Retrieve(key key, secret string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	n.recordReadResponse("retrieve", resp)
-	if resp.Status != "200 OK" {
-		return nil, errors.New("404, probably")
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, errNotFound
 	}
-	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status: %s", resp.Status)
+	}
+	b, err := io.ReadAll(progressReader{resp.Body, func() { stalled.Reset(downloadStallTimeout) }})
+	if err != nil {
+		n.recordFailure("retrieve")
+		return nil, err
+	}
 	return b, nil
+}
+
+// progressReader calls progress after each successful read
+type progressReader struct {
+	r        io.Reader
+	progress func()
+}
+
+func (p progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	if err == nil {
+		p.progress()
+	}
+	return n, err
 }
 
 func (n node) retrieveInfoURL(key key) string {
