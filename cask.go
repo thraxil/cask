@@ -217,7 +217,9 @@ func startMemberList(cluster *cluster, conf config) error {
 	c.Name = hostname + "-" + fmt.Sprintf("%d", conf.GossipPort)
 	c.Delegate = cluster
 	c.Events = cluster
-	mlist, err := memberlist.Create(c)
+	// assign to the global mlist, which joinHandler uses
+	var err error
+	mlist, err = memberlist.Create(c)
 	if err != nil {
 		return err
 	}

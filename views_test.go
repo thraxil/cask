@@ -6,7 +6,11 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
+
+	"github.com/hashicorp/memberlist"
 )
 
 func TestLocalPostFormHandler(t *testing.T) {
@@ -350,9 +354,37 @@ func Test_joinHandler(t *testing.T) {
 	if rr.Code != http.StatusForbidden {
 		t.Errorf("got status %d, want %d", rr.Code, http.StatusForbidden)
 	}
-	
-	// Correct Secret but join fails (because we haven't started memberlist properly in test)
-	// We already tested join logic in cluster_test.go, so we can stop here or mock mlist.
+}
+
+func Test_joinHandler_Success(t *testing.T) {
+	c := newCluster(newNode("testuuid", "http://localhost:1000", true), "secret", 60)
+	// port 0 picks a free port
+	if err := startMemberList(c, config{}); err != nil {
+		t.Fatal(err)
+	}
+
+	conf := memberlist.DefaultLocalConfig()
+	conf.Name = "join-test-peer"
+	conf.BindAddr = "127.0.0.1"
+	conf.BindPort = 0
+	peer, err := memberlist.Create(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = peer.Shutdown() }()
+
+	form := url.Values{"url": {peer.LocalNode().Address()}, "secret": {"secret"}}
+	req := httptest.NewRequest("POST", "/join/", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rr := httptest.NewRecorder()
+	joinHandler(rr, req, &site{Cluster: c})
+
+	if rr.Body.String() != "Added node" {
+		t.Errorf("got body %q, want 'Added node'", rr.Body.String())
+	}
+	if got := peer.NumMembers(); got != 2 {
+		t.Errorf("peer sees %d members, want 2", got)
+	}
 }
 
 func Test_configHandler(t *testing.T) {
