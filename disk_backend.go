@@ -148,12 +148,14 @@ func (v *diskVerifier) VerifyKey(key key) error {
 			file, err := os.Open(path)
 			if err != nil {
 				log.Printf("error opening %s\n", path)
+				r <- err
 				return
 			}
 			defer file.Close()
 			_, err = io.Copy(h, file)
 			if err != nil {
 				log.Printf("error copying %s\n", path)
+				r <- err
 				return
 			}
 			hash := fmt.Sprintf("%x", h.Sum(nil))
